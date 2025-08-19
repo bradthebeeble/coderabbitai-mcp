@@ -124,7 +124,7 @@ export async function getReviewComments(
     // Parse and enrich each comment, adding real resolution flag if found in a resolved thread
     const enrichedComments: CodeRabbitComment[] = coderabbitComments.map((comment) => {
       const parsed = parseCoderabbitComment(comment);
-      const thread = threads.find(t => t.comments.nodes.some(c => c.databaseId === comment.id));
+      const thread = threads.find(t => t.comments.nodes.some(c => c && c.databaseId === comment.id));
       return {
         ...parsed,
         is_resolved: thread ? thread.isResolved : parsed.is_resolved

@@ -98,22 +98,40 @@ export interface ParsedCodeRabbitContent {
 }
 
 // GraphQL types used for review threads resolution state
+export type GitHubActor = {
+  login: string;
+  __typename?: 'User' | 'Bot' | 'Organization' | 'Mannequin' | 'EnterpriseUserAccount';
+};
+
 export interface GitHubReviewThreadCommentNode {
   databaseId: number;
   url: string;
-  author: {
-    login: string;
-  };
+  author: GitHubActor | null;
 }
 
 export interface GitHubReviewThread {
   id: string;
   isResolved: boolean;
   isOutdated: boolean;
-  resolvedBy: {
-    login: string;
-  } | null;
+  resolvedBy: GitHubActor | null;
   comments: {
-    nodes: GitHubReviewThreadCommentNode[];
+    nodes: Array<GitHubReviewThreadCommentNode | null>;
   };
+}
+
+export interface GitHubIssueComment {
+  id: number;
+  node_id: string;
+  body: string;
+  html_url: string;
+  user: GitHubUser;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GitHubReaction {
+  id: number;
+  user: GitHubUser;
+  content: '+1' | '-1' | 'laugh' | 'confused' | 'heart' | 'hooray' | 'rocket' | 'eyes';
+  created_at: string;
 }

@@ -1,7 +1,7 @@
-import { GitHubReview, GitHubComment, GitHubUser, GitHubReviewThread } from './types.js';
+import { GitHubReview, GitHubComment, GitHubUser, GitHubReviewThread, GitHubIssueComment, GitHubReaction } from './types.js';
 import { Octokit } from 'octokit';
 // Provide a safe declaration for Node's process to satisfy TypeScript in environments without @types/node loaded
-declare const process: any;
+declare const process: { env: Record<string, string | undefined> };
 
 export interface GitHubPullRequest {
   id: number;
@@ -17,7 +17,7 @@ export interface GitHubPullRequest {
 
 export interface GitHubAPIError extends Error {
   status?: number;
-  response?: any;
+  response?: unknown;
 }
 
 /**
@@ -27,13 +27,11 @@ export interface GitHubAPIError extends Error {
 export class GitHubClient {
   private token: string;
   private baseUrl: string;
-  private graphQlUrl: string;
   private octokit: Octokit;
 
   constructor(token?: string, baseUrl: string = 'https://api.github.com') {
     this.token = token || process.env.GITHUB_PAT || '';
     this.baseUrl = baseUrl;
-    this.graphQlUrl = `${this.baseUrl}/graphql`;
     this.octokit = new Octokit({ auth: this.token, userAgent: 'CodeRabbit-MCP-Server/1.0.0' });
 
     if (!this.token) {
@@ -42,9 +40,27 @@ export class GitHubClient {
   }
 
   /**
+   * Normalize Octokit errors and unknown errors into a concise message with optional metadata
+   */
+  private normalizeError(error: unknown): { message: string; status?: number; documentationUrl?: string; requestId?: string } {
+    if (typeof error === 'object' && error !== null) {
+      const maybeAny = error as Record<string, unknown>;
+      const message = typeof maybeAny.message === 'string' ? maybeAny.message : 'Unknown error';
+      const status = typeof maybeAny.status === 'number' ? maybeAny.status : undefined;
+      // Octokit RequestError often has 'documentation_url' and 'request' with id
+      const documentationUrl = typeof maybeAny.documentation_url === 'string' ? maybeAny.documentation_url : undefined;
+      const requestId = typeof maybeAny.request === 'object' && maybeAny.request && typeof (maybeAny.request as Record<string, unknown>).requestId === 'string'
+        ? (maybeAny.request as Record<string, unknown>).requestId as string
+        : undefined;
+      return { message, status, documentationUrl, requestId };
+    }
+    return { message: String(error) };
+  }
+
+  /**
    * Make an authenticated request to the GitHub API
    */
-  private async makeRequest<T>(endpoint: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET', body?: any): Promise<T> {
+  private async makeRequest<T>(endpoint: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET', body?: Record<string, unknown>): Promise<T> {
     try {
       if (method === 'GET') {
         const res = await this.octokit.request(`GET ${endpoint}`);
@@ -64,8 +80,9 @@ export class GitHubClient {
       }
       throw new Error(`Unsupported method: ${method}`);
     } catch (error) {
-      if (error instanceof Error) throw error;
-      throw new Error(String(error));
+      const info = this.normalizeError(error);
+      const suffix = `${info.status ? ` (status ${info.status})` : ''}${info.documentationUrl ? ` docs: ${info.documentationUrl}` : ''}`;
+      throw new Error(`[GitHub REST ${method} ${endpoint}] ${info.message}${suffix}`);
     }
   }
 
@@ -73,8 +90,14 @@ export class GitHubClient {
    * Execute a GraphQL query against GitHub's API
    */
   private async graphQl<T>(query: string, variables: Record<string, unknown>): Promise<T> {
-    const result = await this.octokit.graphql<T>(query, variables);
-    return result;
+    try {
+      const result = await this.octokit.graphql<T>(query, variables);
+      return result;
+    } catch (error) {
+      const info = this.normalizeError(error);
+      const suffix = `${info.status ? ` (status ${info.status})` : ''}${info.documentationUrl ? ` docs: ${info.documentationUrl}` : ''}`;
+      throw new Error(`[GitHub GraphQL] ${info.message}${suffix}`);
+    }
   }
 
   /**
@@ -143,7 +166,7 @@ export class GitHubClient {
     repo: string, 
     issueNumber: number, 
     body: string
-  ): Promise<any> {
+  ): Promise<GitHubIssueComment> {
     const endpoint = `/repos/${owner}/${repo}/issues/${issueNumber}/comments`;
     return this.makeRequest(endpoint, 'POST', { body });
   }
@@ -164,7 +187,7 @@ export class GitHubClient {
     repo: string, 
     commentId: number, 
     reaction: '+1' | '-1' | 'laugh' | 'confused' | 'heart' | 'hooray' | 'rocket' | 'eyes'
-  ): Promise<any> {
+  ): Promise<GitHubReaction> {
     const endpoint = `/repos/${owner}/${repo}/pulls/comments/${commentId}/reactions`;
     return this.makeRequest(endpoint, 'POST', { content: reaction });
   }
@@ -181,7 +204,7 @@ export class GitHubClient {
     repo: string,
     pullNumber: number,
     commentId: number
-  ): Promise<any> {
+  ): Promise<{ success: true }> {
     // Find GraphQL threadId by PR + comment databaseId
     try {
       const threadId = await this.getReviewThreadIdByCommentId(owner, repo, pullNumber, commentId);
@@ -197,11 +220,12 @@ export class GitHubClient {
         }
       `;
       await this.graphQl(mutation, { threadId });
-      return { success: true } as any;
+      return { success: true };
     } catch (_err) {
       // Fallback: add reaction on the comment
       console.warn('GraphQL resolveReviewThread failed, using reaction fallback');
-      return await this.addReactionToComment(owner, repo, commentId, '+1');
+      await this.addReactionToComment(owner, repo, commentId, '+1');
+      return { success: true };
     }
   }
 
@@ -216,7 +240,7 @@ export class GitHubClient {
     repo: string,
     pullNumber: number,
     commentId: number
-  ): Promise<any> {
+  ): Promise<{ success: true }> {
     try {
       const threadId = await this.getReviewThreadIdByCommentId(owner, repo, pullNumber, commentId);
       if (!threadId) {
@@ -231,11 +255,12 @@ export class GitHubClient {
         }
       `;
       await this.graphQl(mutation, { threadId });
-      return { success: true } as any;
+      return { success: true };
     } catch (_err) {
       console.warn('GraphQL unresolveReviewThread failed, using reaction fallback');
       try {
-        return await this.addReactionToComment(owner, repo, commentId, 'eyes');
+        await this.addReactionToComment(owner, repo, commentId, 'eyes');
+        return { success: true };
       } catch (error) {
         throw new Error('Cannot unresolve conversation: GitHub API does not support this operation via REST API');
       }
@@ -288,26 +313,11 @@ export class GitHubClient {
    */
   async validateToken(): Promise<{ valid: boolean; scopes: string[]; user: string }> {
     try {
-      const response = await fetch(`${this.baseUrl}/user`, {
-        headers: {
-          'Authorization': `Bearer ${this.token}`,
-          'Accept': 'application/vnd.github+json',
-          'X-GitHub-Api-Version': '2022-11-28'
-        }
-      });
-
-      if (!response.ok) {
-        return { valid: false, scopes: [], user: '' };
-      }
-
-      const user = await response.json();
-      const scopes = response.headers.get('X-OAuth-Scopes')?.split(', ') || [];
-
-      return {
-        valid: true,
-        scopes,
-        user: user.login
-      };
+      const response = await this.octokit.request('GET /user');
+      const scopesHeader = response.headers['x-oauth-scopes'];
+      const scopes = typeof scopesHeader === 'string' && scopesHeader.length > 0 ? scopesHeader.split(', ').map(s => s.trim()) : [];
+      const user = (response.data as { login?: string }).login ?? '';
+      return { valid: true, scopes, user };
     } catch (error) {
       return { valid: false, scopes: [], user: '' };
     }
@@ -369,7 +379,7 @@ export class GitHubClient {
   ): Promise<string | null> {
     const threads = await this.getPullRequestReviewThreads(owner, repo, pullNumber);
     for (const thread of threads) {
-      const hasComment = thread.comments.nodes.some((c) => c.databaseId === commentId);
+      const hasComment = thread.comments.nodes.some((c) => c != null && c.databaseId === commentId);
       if (hasComment) {
         return thread.id;
       }
