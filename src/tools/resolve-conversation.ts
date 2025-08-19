@@ -68,7 +68,7 @@ export async function resolveConversation(
     try {
       if (resolved) {
         // Try to resolve the conversation
-        await githubClient.resolveReviewConversation(owner, repo, commentId);
+        await githubClient.resolveReviewConversation(owner, repo, targetPR.number, commentId);
         resultMessage = `Conversation marked as resolved in PR #${targetPR.number}`;
         
         // Add optional note as a comment
@@ -83,7 +83,7 @@ export async function resolveConversation(
         }
       } else {
         // Try to unresolve the conversation
-        await githubClient.unresolveReviewConversation(owner, repo, commentId);
+        await githubClient.unresolveReviewConversation(owner, repo, targetPR.number, commentId);
         resultMessage = `Conversation marked as unresolved in PR #${targetPR.number}`;
         
         if (note) {

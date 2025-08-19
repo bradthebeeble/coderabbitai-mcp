@@ -32,8 +32,6 @@ function parseCoderabbitReviewBodyDetailed(body: string): ParsedCodeRabbitConten
   configuration_used: string;
   review_profile: string;
 } {
-  const lines = body.split('\n');
-  
   // Extract actionable comments count
   const actionableMatch = body.match(/\*\*Actionable comments posted: (\d+)\*\*/);
   const actionableCount = actionableMatch ? parseInt(actionableMatch[1]) : 0;

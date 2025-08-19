@@ -51,6 +51,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",
+    "octokit": "^4.0.2",
     "zod": "^3.22.0"
   },
   "devDependencies": {

@@ -14,8 +14,6 @@ export type GetCoderabbitReviewsInput = z.infer<typeof GetCoderabbitReviewsSchem
  * Parse CodeRabbit review body to extract structured information
  */
 function parseCoderabbitReviewBody(body: string): ParsedCodeRabbitContent {
-  const lines = body.split('\n');
-  
   // Extract actionable comments count
   const actionableMatch = body.match(/\*\*Actionable comments posted: (\d+)\*\*/);
   const actionableCount = actionableMatch ? parseInt(actionableMatch[1]) : 0;

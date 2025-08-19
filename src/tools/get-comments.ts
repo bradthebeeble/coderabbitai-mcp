@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { GitHubComment, CodeRabbitComment } from '../types.js';
+import { GitHubComment, CodeRabbitComment, GitHubReviewThread } from '../types.js';
 import { GitHubClient } from '../github-client.js';
 
 const GetReviewCommentsSchema = z.object({
@@ -70,8 +70,8 @@ function parseCoderabbitComment(comment: GitHubComment): CodeRabbitComment {
     };
   }
   
-  // Check if comment is resolved (GitHub doesn't provide this directly, so we check for resolution indicators)
-  const isResolved = body.includes('✅ Addressed') || body.includes('✅ Fixed') || body.includes('✅ Resolved');
+  // isResolved will be enriched externally using GraphQL threads
+  const isResolved = false;
   
   return {
     id: comment.id,
@@ -104,8 +104,10 @@ export async function getReviewComments(
   const { owner, repo, pullNumber, reviewId } = validatedInput;
   
   try {
-    // Get all comments for the PR using GitHub API
+    // Get all comments for the PR using REST
     const allComments: GitHubComment[] = await githubClient.getPullRequestComments(owner, repo, pullNumber);
+    // Get review threads to determine resolution status using GraphQL
+    const threads: GitHubReviewThread[] = await githubClient.getPullRequestReviewThreads(owner, repo, pullNumber);
     
     // Filter for CodeRabbit comments
     let coderabbitComments = allComments.filter(comment => 
@@ -119,8 +121,15 @@ export async function getReviewComments(
       );
     }
     
-    // Parse and enrich each comment
-    const enrichedComments: CodeRabbitComment[] = coderabbitComments.map(parseCoderabbitComment);
+    // Parse and enrich each comment, adding real resolution flag if found in a resolved thread
+    const enrichedComments: CodeRabbitComment[] = coderabbitComments.map((comment) => {
+      const parsed = parseCoderabbitComment(comment);
+      const thread = threads.find(t => t.comments.nodes.some(c => c.databaseId === comment.id));
+      return {
+        ...parsed,
+        is_resolved: thread ? thread.isResolved : parsed.is_resolved
+      };
+    });
     
     // Sort by file path and line number for better organization
     enrichedComments.sort((a, b) => {

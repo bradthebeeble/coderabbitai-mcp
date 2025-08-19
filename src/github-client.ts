@@ -1,4 +1,7 @@
-import { GitHubReview, GitHubComment, GitHubUser } from './types.js';
+import { GitHubReview, GitHubComment, GitHubUser, GitHubReviewThread } from './types.js';
+import { Octokit } from 'octokit';
+// Provide a safe declaration for Node's process to satisfy TypeScript in environments without @types/node loaded
+declare const process: any;
 
 export interface GitHubPullRequest {
   id: number;
@@ -24,10 +27,14 @@ export interface GitHubAPIError extends Error {
 export class GitHubClient {
   private token: string;
   private baseUrl: string;
+  private graphQlUrl: string;
+  private octokit: Octokit;
 
   constructor(token?: string, baseUrl: string = 'https://api.github.com') {
     this.token = token || process.env.GITHUB_PAT || '';
     this.baseUrl = baseUrl;
+    this.graphQlUrl = `${this.baseUrl}/graphql`;
+    this.octokit = new Octokit({ auth: this.token, userAgent: 'CodeRabbit-MCP-Server/1.0.0' });
 
     if (!this.token) {
       throw new Error('GITHUB_PAT environment variable is required');
@@ -37,51 +44,37 @@ export class GitHubClient {
   /**
    * Make an authenticated request to the GitHub API
    */
-  private async makeRequest<T>(
-    endpoint: string,
-    method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET',
-    body?: any
-  ): Promise<T> {
-    const url = `${this.baseUrl}${endpoint}`;
-    
-    const headers: Record<string, string> = {
-      'Authorization': `Bearer ${this.token}`,
-      'Accept': 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'CodeRabbit-MCP-Server/1.0.0'
-    };
-
-    if (body) {
-      headers['Content-Type'] = 'application/json';
-    }
-
+  private async makeRequest<T>(endpoint: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET', body?: any): Promise<T> {
     try {
-      const response = await fetch(url, {
-        method,
-        headers,
-        body: body ? JSON.stringify(body) : undefined
-      });
-
-      if (!response.ok) {
-        const errorBody = await response.text();
-        const error = new Error(`GitHub API error: ${response.status} ${response.statusText}`) as GitHubAPIError;
-        error.status = response.status;
-        error.response = errorBody;
-        throw error;
+      if (method === 'GET') {
+        const res = await this.octokit.request(`GET ${endpoint}`);
+        return res.data as T;
       }
-
-      // Handle empty responses (e.g., 204 No Content)
-      if (response.status === 204 || response.headers.get('content-length') === '0') {
-        return {} as T;
+      if (method === 'POST') {
+        const res = await this.octokit.request(`POST ${endpoint}`, body ?? {});
+        return res.data as T;
       }
-
-      return await response.json() as T;
+      if (method === 'PUT') {
+        const res = await this.octokit.request(`PUT ${endpoint}`, body ?? {});
+        return res.data as T;
+      }
+      if (method === 'DELETE') {
+        const res = await this.octokit.request(`DELETE ${endpoint}`, body ?? {});
+        return res.data as T;
+      }
+      throw new Error(`Unsupported method: ${method}`);
     } catch (error) {
-      if (error instanceof Error) {
-        throw error;
-      }
-      throw new Error(`Network error: ${String(error)}`);
+      if (error instanceof Error) throw error;
+      throw new Error(String(error));
     }
+  }
+
+  /**
+   * Execute a GraphQL query against GitHub's API
+   */
+  private async graphQl<T>(query: string, variables: Record<string, unknown>): Promise<T> {
+    const result = await this.octokit.graphql<T>(query, variables);
+    return result;
   }
 
   /**
@@ -186,21 +179,30 @@ export class GitHubClient {
   async resolveReviewConversation(
     owner: string,
     repo: string,
+    pullNumber: number,
     commentId: number
   ): Promise<any> {
-    const endpoint = `/repos/${owner}/${repo}/pulls/comments/${commentId}`;
-    
-    // First get the comment to find the conversation ID
-    const comment = await this.makeRequest<GitHubComment>(endpoint);
-    
-    if (!comment.pull_request_review_id) {
-      throw new Error('Comment is not associated with a review conversation');
-    }
+    // Find GraphQL threadId by PR + comment databaseId
+    try {
+      const threadId = await this.getReviewThreadIdByCommentId(owner, repo, pullNumber, commentId);
+      if (!threadId) {
+        throw new Error('Unable to locate review thread for given comment');
+      }
 
-    // GitHub API doesn't support direct conversation resolution via REST API
-    // Fallback: Add a reaction to indicate resolution
-    console.warn('GitHub conversation resolution API not available; using reaction fallback');
-    return await this.addReactionToComment(owner, repo, commentId, '+1');
+      const mutation = `
+        mutation($threadId: ID!) {
+          resolveReviewThread(input: { threadId: $threadId }) {
+            thread { isResolved }
+          }
+        }
+      `;
+      await this.graphQl(mutation, { threadId });
+      return { success: true } as any;
+    } catch (_err) {
+      // Fallback: add reaction on the comment
+      console.warn('GraphQL resolveReviewThread failed, using reaction fallback');
+      return await this.addReactionToComment(owner, repo, commentId, '+1');
+    }
   }
 
   /**
@@ -212,17 +214,31 @@ export class GitHubClient {
   async unresolveReviewConversation(
     owner: string,
     repo: string,
+    pullNumber: number,
     commentId: number
   ): Promise<any> {
-    // GitHub API doesn't support direct conversation resolution via REST API
-    // For unresolving, we can only indicate this through external means
-    console.warn('GitHub conversation resolution API not available for unresolving');
-    
-    // Fallback: Add a reaction to indicate the conversation needs attention
     try {
-      return await this.addReactionToComment(owner, repo, commentId, 'eyes');
-    } catch (error) {
-      throw new Error('Cannot unresolve conversation: GitHub API does not support this operation via REST API');
+      const threadId = await this.getReviewThreadIdByCommentId(owner, repo, pullNumber, commentId);
+      if (!threadId) {
+        throw new Error('Unable to locate review thread for given comment');
+      }
+
+      const mutation = `
+        mutation($threadId: ID!) {
+          unresolveReviewThread(input: { threadId: $threadId }) {
+            thread { isResolved }
+          }
+        }
+      `;
+      await this.graphQl(mutation, { threadId });
+      return { success: true } as any;
+    } catch (_err) {
+      console.warn('GraphQL unresolveReviewThread failed, using reaction fallback');
+      try {
+        return await this.addReactionToComment(owner, repo, commentId, 'eyes');
+      } catch (error) {
+        throw new Error('Cannot unresolve conversation: GitHub API does not support this operation via REST API');
+      }
     }
   }
 
@@ -295,5 +311,69 @@ export class GitHubClient {
     } catch (error) {
       return { valid: false, scopes: [], user: '' };
     }
+  }
+
+  /**
+   * Fetch review threads for a pull request with resolution info using GraphQL
+   */
+  async getPullRequestReviewThreads(
+    owner: string,
+    repo: string,
+    pullNumber: number,
+    pageSize: number = 100
+  ): Promise<GitHubReviewThread[]> {
+    const query = `
+      query($owner: String!, $repo: String!, $prNumber: Int!, $pageSize: Int!) {
+        repository(owner: $owner, name: $repo) {
+          pullRequest(number: $prNumber) {
+            reviewThreads(first: $pageSize) {
+              nodes {
+                id
+                isResolved
+                isOutdated
+                resolvedBy { login }
+                comments(first: 100) { nodes { databaseId url author { login } } }
+              }
+            }
+          }
+        }
+      }
+    `;
+
+    type GraphQLResponse = {
+      repository: {
+        pullRequest: {
+          reviewThreads: { nodes: GitHubReviewThread[] }
+        }
+      }
+    };
+
+    const data = await this.graphQl<GraphQLResponse>(query, {
+      owner,
+      repo,
+      prNumber: pullNumber,
+      pageSize
+    });
+
+    return data.repository.pullRequest.reviewThreads.nodes;
+  }
+
+  /**
+   * Map a REST review comment id (databaseId) to its GraphQL review thread id for a given PR
+   */
+  async getReviewThreadIdByCommentId(
+    owner: string,
+    repo: string,
+    pullNumber: number,
+    commentId: number
+  ): Promise<string | null> {
+    const threads = await this.getPullRequestReviewThreads(owner, repo, pullNumber);
+    for (const thread of threads) {
+      const hasComment = thread.comments.nodes.some((c) => c.databaseId === commentId);
+      if (hasComment) {
+        return thread.id;
+      }
+    }
+    return null;
   }
 }

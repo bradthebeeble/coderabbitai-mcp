@@ -96,3 +96,24 @@ export interface ParsedCodeRabbitContent {
     line_range?: string;
   }>;
 }
+
+// GraphQL types used for review threads resolution state
+export interface GitHubReviewThreadCommentNode {
+  databaseId: number;
+  url: string;
+  author: {
+    login: string;
+  };
+}
+
+export interface GitHubReviewThread {
+  id: string;
+  isResolved: boolean;
+  isOutdated: boolean;
+  resolvedBy: {
+    login: string;
+  } | null;
+  comments: {
+    nodes: GitHubReviewThreadCommentNode[];
+  };
+}
