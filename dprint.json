@@ -1,0 +1,50 @@
+{
+  "typescript": {
+    "semiColons": "always",
+    "quoteStyle": "preferSingle",
+    "indentWidth": 2,
+    "useTabs": false,
+    "lineWidth": 120,
+    "trailingCommas": "onlyMultiLine",
+    "quoteProps": "asNeeded",
+    "arrowFunction.useParentheses": "preferNone",
+    "module.sortImportDeclarations": "maintain",
+    "module.sortExportDeclarations": "maintain",
+    "importDeclaration.sortNamedImports": "maintain",
+    "constructorType.spaceAfterNewKeyword": false,
+    "enumDeclaration.memberSpacing": "newLine"
+  },
+  "json": {
+    "indentWidth": 2,
+    "useTabs": false,
+    "lineWidth": 120,
+    "trailingCommas": "never"
+  },
+  "markdown": {
+    "lineWidth": 120,
+    "textWrap": "always"
+  },
+  "toml": {
+    "lineWidth": 120
+  },
+  "includes": [
+    "**/*.{ts,tsx,js,jsx,mjs,json,md,toml}"
+  ],
+  "excludes": [
+    "**/node_modules",
+    "**/.git",
+    "**/dist",
+    "**/coverage",
+    "**/.next",
+    "**/build",
+    "**/*.min.js",
+    "**/package-lock.json",
+    "**/pnpm-lock.yaml"
+  ],
+  "plugins": [
+    "https://plugins.dprint.dev/typescript-0.91.7.wasm",
+    "https://plugins.dprint.dev/json-0.19.4.wasm",
+    "https://plugins.dprint.dev/markdown-0.17.3.wasm",
+    "https://plugins.dprint.dev/toml-0.6.3.wasm"
+  ]
+}

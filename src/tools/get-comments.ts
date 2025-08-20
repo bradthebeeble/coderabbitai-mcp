@@ -3,10 +3,10 @@ import { GitHubComment, CodeRabbitComment, GitHubReviewThread } from '../types.j
 import { GitHubClient } from '../github-client.js';
 
 const GetReviewCommentsSchema = z.object({
-  owner: z.string().min(1, "Repository owner is required"),
-  repo: z.string().min(1, "Repository name is required"), 
-  pullNumber: z.number().int().positive("Pull request number must be positive"),
-  reviewId: z.number().int().positive("Review ID must be positive").optional()
+  owner: z.string().min(1, 'Repository owner is required'),
+  repo: z.string().min(1, 'Repository name is required'),
+  pullNumber: z.number().int().positive('Pull request number must be positive'),
+  reviewId: z.number().int().positive('Review ID must be positive').optional(),
 });
 
 export type GetReviewCommentsInput = z.infer<typeof GetReviewCommentsSchema>;
@@ -16,11 +16,11 @@ export type GetReviewCommentsInput = z.infer<typeof GetReviewCommentsSchema>;
  */
 function parseCoderabbitComment(comment: GitHubComment): CodeRabbitComment {
   const body = comment.body;
-  
+
   // Determine severity from markers
-  let severity: "error" | "warning" | "info" | "suggestion" = 'info';
+  let severity: 'error' | 'warning' | 'info' | 'suggestion' = 'info';
   let category = 'General';
-  
+
   if (body.includes('⚠️ Potential issue') || body.includes('_⚠️ Potential issue_')) {
     severity = 'warning';
     category = 'Potential Issue';
@@ -34,45 +34,45 @@ function parseCoderabbitComment(comment: GitHubComment): CodeRabbitComment {
     severity = 'error';
     category = 'Security';
   }
-  
+
   // Extract AI prompt
   const aiPromptMatch = body.match(/🤖 Prompt for AI Agents[\s\S]*?```\n([\s\S]*?)\n```/);
   const aiPrompt = aiPromptMatch ? aiPromptMatch[1].trim() : undefined;
-  
+
   // Extract committable suggestion
   const committableMatch = body.match(/📝 Committable suggestion[\s\S]*?```suggestion\n([\s\S]*?)\n```/);
   const committableSuggestion = committableMatch ? committableMatch[1].trim() : undefined;
-  
+
   // Extract main description (first substantial paragraph)
-  const descLines = body.split('\n').filter(line => 
-    line.trim() && 
-    !line.includes('_⚠️') && 
-    !line.includes('_🛠️') && 
-    !line.includes('🤖 Prompt') &&
-    !line.includes('📝 Committable') &&
-    !line.trim().startsWith('<') &&
-    !line.trim().startsWith('```')
+  const descLines = body.split('\n').filter(line =>
+    line.trim()
+    && !line.includes('_⚠️')
+    && !line.includes('_🛠️')
+    && !line.includes('🤖 Prompt')
+    && !line.includes('📝 Committable')
+    && !line.trim().startsWith('<')
+    && !line.trim().startsWith('```')
   );
-  
+
   const description = descLines.slice(0, 3).join(' ').trim() || 'CodeRabbit suggestion';
-  
+
   // Parse line range from diff_hunk or comment position
   let lineRange = { start: 1, end: 1 };
   if (comment.original_start_line && comment.original_line) {
     lineRange = {
       start: comment.original_start_line,
-      end: comment.original_line
+      end: comment.original_line,
     };
   } else if (comment.original_line) {
     lineRange = {
       start: comment.original_line,
-      end: comment.original_line
+      end: comment.original_line,
     };
   }
-  
+
   // isResolved will be enriched externally using GraphQL threads
   const isResolved = false;
-  
+
   return {
     id: comment.id,
     body: comment.body,
@@ -88,7 +88,7 @@ function parseCoderabbitComment(comment: GitHubComment): CodeRabbitComment {
     diff_hunk: comment.diff_hunk,
     created_at: comment.created_at,
     updated_at: comment.updated_at,
-    is_resolved: isResolved
+    is_resolved: isResolved,
   };
 }
 
@@ -97,40 +97,36 @@ function parseCoderabbitComment(comment: GitHubComment): CodeRabbitComment {
  */
 export async function getReviewComments(
   input: GetReviewCommentsInput,
-  githubClient: GitHubClient
+  githubClient: GitHubClient,
 ): Promise<CodeRabbitComment[]> {
   // Validate input
   const validatedInput = GetReviewCommentsSchema.parse(input);
   const { owner, repo, pullNumber, reviewId } = validatedInput;
-  
+
   try {
     // Get all comments for the PR using REST
     const allComments: GitHubComment[] = await githubClient.getPullRequestComments(owner, repo, pullNumber);
     // Get review threads to determine resolution status using GraphQL
     const threads: GitHubReviewThread[] = await githubClient.getPullRequestReviewThreads(owner, repo, pullNumber);
-    
+
     // Filter for CodeRabbit comments
-    let coderabbitComments = allComments.filter(comment => 
-      comment.user.login === 'coderabbitai[bot]'
-    );
-    
+    let coderabbitComments = allComments.filter(comment => comment.user.login === 'coderabbitai[bot]');
+
     // If reviewId is specified, filter for that specific review
     if (reviewId) {
-      coderabbitComments = coderabbitComments.filter(comment => 
-        comment.pull_request_review_id === reviewId
-      );
+      coderabbitComments = coderabbitComments.filter(comment => comment.pull_request_review_id === reviewId);
     }
-    
+
     // Parse and enrich each comment, adding real resolution flag if found in a resolved thread
-    const enrichedComments: CodeRabbitComment[] = coderabbitComments.map((comment) => {
+    const enrichedComments: CodeRabbitComment[] = coderabbitComments.map(comment => {
       const parsed = parseCoderabbitComment(comment);
       const thread = threads.find(t => t.comments.nodes.some(c => c && c.databaseId === comment.id));
       return {
         ...parsed,
-        is_resolved: thread ? thread.isResolved : parsed.is_resolved
+        is_resolved: thread ? thread.isResolved : parsed.is_resolved,
       };
     });
-    
+
     // Sort by file path and line number for better organization
     enrichedComments.sort((a, b) => {
       if (a.path !== b.path) {
@@ -138,9 +134,8 @@ export async function getReviewComments(
       }
       return a.line_range.start - b.line_range.start;
     });
-    
+
     return enrichedComments;
-    
   } catch (error) {
     throw new Error(`Failed to get review comments: ${error instanceof Error ? error.message : String(error)}`);
   }
