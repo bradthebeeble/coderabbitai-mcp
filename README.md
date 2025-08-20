@@ -1,6 +1,7 @@
 # CodeRabbit MCP Server
 
-A Model Context Protocol (MCP) server for interacting with CodeRabbit AI reviews on GitHub pull requests. This server enables Large Language Models (LLMs) to analyze, understand, and implement CodeRabbit suggestions programmatically.
+A Model Context Protocol (MCP) server for interacting with CodeRabbit AI reviews on GitHub pull requests. This server
+enables Large Language Models (LLMs) to analyze, understand, and implement CodeRabbit suggestions programmatically.
 
 ## Features
 
@@ -35,6 +36,7 @@ npx coderabbitai-mcp@latest
 To use the CodeRabbit MCP server in Claude Desktop, add it to your configuration file:
 
 **Configuration file locations:**
+
 - **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
 - **Windows**: `%APPDATA%/Claude/claude_desktop_config.json`
 - **Linux**: `~/.config/Claude/claude_desktop_config.json`
@@ -120,6 +122,7 @@ Use the built-in MCP prompt for complete workflow automation:
 ```
 
 This prompt automatically:
+
 - Finds and analyzes CodeRabbit reviews
 - Classifies issues by priority (high/medium/low)
 - Gets your approval before making changes
@@ -133,17 +136,19 @@ This prompt automatically:
 <summary>Available Tools</summary>
 
 #### 1. `get_coderabbit_reviews`
+
 Get all CodeRabbit reviews for a specific pull request.
 
 ```json
 {
   "owner": "bradthebeeble",
-  "repo": "wiseguys", 
+  "repo": "wiseguys",
   "pullNumber": 15
 }
 ```
 
 #### 2. `get_review_details`
+
 Get detailed information about a specific CodeRabbit review.
 
 ```json
@@ -156,6 +161,7 @@ Get detailed information about a specific CodeRabbit review.
 ```
 
 #### 3. `get_review_comments`
+
 Get all individual line comments from CodeRabbit reviews.
 
 ```json
@@ -168,6 +174,7 @@ Get all individual line comments from CodeRabbit reviews.
 ```
 
 #### 4. `get_comment_details`
+
 Get detailed information about a specific CodeRabbit comment.
 
 ```json
@@ -179,11 +186,12 @@ Get detailed information about a specific CodeRabbit comment.
 ```
 
 #### 5. `resolve_comment`
+
 Mark a CodeRabbit comment as resolved.
 
 ```json
 {
-  "owner": "bradthebeeble", 
+  "owner": "bradthebeeble",
   "repo": "wiseguys",
   "commentId": 2173534099,
   "resolution": "addressed",
@@ -244,15 +252,18 @@ CODERABBIT_LOG_LEVEL=info
 ### Common Issues
 
 **Server not loading (NPX):**
+
 - Verify Node.js 18+ is installed: `node --version`
-- Test npx execution manually: `npx coderabbitai-mcp` 
+- Test npx execution manually: `npx coderabbitai-mcp`
 - Check your internet connection (npx downloads the latest version)
 
 **GitHub API errors:**
+
 - Verify your GitHub token has the required permissions
 - Check that you have access to the repositories you're querying
 
 **No CodeRabbit reviews found:**
+
 - Verify the PR has CodeRabbit reviews (check GitHub web interface)
 - Ensure you're using the correct owner/repo/pullNumber
 
@@ -277,6 +288,7 @@ CODERABBIT_LOG_LEVEL=debug npx coderabbitai-mcp
 ### Authentication
 
 The GitHub Personal Access Token needs these permissions:
+
 - `repo` (for private repositories) or `public_repo` (for public only)
 - `read:org` (if accessing organization repositories)
 
@@ -290,6 +302,7 @@ The GitHub Personal Access Token needs these permissions:
 ## API Rate Limits
 
 The server respects GitHub's API rate limits:
+
 - 5,000 requests/hour for authenticated requests
 - Automatically handles rate limit responses
 

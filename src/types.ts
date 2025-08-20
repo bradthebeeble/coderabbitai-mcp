@@ -17,7 +17,7 @@ export interface GitHubReview {
   commit_id: string;
   html_url: string;
   pull_request_url: string;
-  state: "COMMENTED" | "APPROVED" | "REQUEST_CHANGES";
+  state: 'COMMENTED' | 'APPROVED' | 'REQUEST_CHANGES';
   author_association: string;
 }
 
@@ -30,8 +30,8 @@ export interface GitHubComment {
   original_position?: number;
   original_line?: number;
   original_start_line?: number;
-  side: "LEFT" | "RIGHT";
-  start_side?: "LEFT" | "RIGHT";
+  side: 'LEFT' | 'RIGHT';
+  start_side?: 'LEFT' | 'RIGHT';
   commit_id: string;
   original_commit_id: string;
   user: GitHubUser;
@@ -40,7 +40,7 @@ export interface GitHubComment {
   author_association: string;
   html_url: string;
   pull_request_review_id: number;
-  subject_type: "line" | "file";
+  subject_type: 'line' | 'file';
 }
 
 export interface CodeRabbitReview {
@@ -62,8 +62,8 @@ export interface CodeRabbitComment {
     start: number;
     end: number;
   };
-  side: "LEFT" | "RIGHT";
-  severity: "error" | "warning" | "info" | "suggestion";
+  side: 'LEFT' | 'RIGHT';
+  severity: 'error' | 'warning' | 'info' | 'suggestion';
   category: string;
   description: string;
   ai_prompt?: string;
@@ -95,4 +95,43 @@ export interface ParsedCodeRabbitContent {
     file_path?: string;
     line_range?: string;
   }>;
+}
+
+// GraphQL types used for review threads resolution state
+export type GitHubActor = {
+  login: string;
+  __typename?: 'User' | 'Bot' | 'Organization' | 'Mannequin' | 'EnterpriseUserAccount';
+};
+
+export interface GitHubReviewThreadCommentNode {
+  databaseId: number;
+  url: string;
+  author: GitHubActor | null;
+}
+
+export interface GitHubReviewThread {
+  id: string;
+  isResolved: boolean;
+  isOutdated: boolean;
+  resolvedBy: GitHubActor | null;
+  comments: {
+    nodes: Array<GitHubReviewThreadCommentNode | null>;
+  };
+}
+
+export interface GitHubIssueComment {
+  id: number;
+  node_id: string;
+  body: string;
+  html_url: string;
+  user: GitHubUser;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GitHubReaction {
+  id: number;
+  user: GitHubUser;
+  content: '+1' | '-1' | 'laugh' | 'confused' | 'heart' | 'hooray' | 'rocket' | 'eyes';
+  created_at: string;
 }

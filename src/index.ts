@@ -1,6 +1,4 @@
-#!/usr/bin/env node
-
-import { CodeRabbitMCPServer } from "./server.js";
+import { CodeRabbitMCPServer } from './server.js';
 
 /**
  * Main entry point for the CodeRabbit MCP Server
@@ -8,9 +6,9 @@ import { CodeRabbitMCPServer } from "./server.js";
 async function main() {
   // Ensure GITHUB_PAT is set
   if (!process.env.GITHUB_PAT) {
-    console.error("❌ Error: GITHUB_PAT environment variable is required");
-    console.error("   Please set your GitHub Personal Access Token as an environment variable");
-    console.error("   Example: export GITHUB_PAT=ghp_your_token_here");
+    console.error('❌ Error: GITHUB_PAT environment variable is required');
+    console.error('   Please set your GitHub Personal Access Token as an environment variable');
+    console.error('   Example: export GITHUB_PAT=ghp_your_token_here');
     process.exit(1);
   }
 
@@ -25,13 +23,13 @@ process.on('unhandledRejection', (reason, promise) => {
 });
 
 // Handle uncaught exceptions
-process.on('uncaughtException', (error) => {
+process.on('uncaughtException', error => {
   console.error('Uncaught Exception:', error);
   process.exit(1);
 });
 
 // Start the server
-main().catch((error) => {
+main().catch(error => {
   console.error('Failed to start CodeRabbit MCP server:', error);
   process.exit(1);
 });

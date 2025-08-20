@@ -1,0 +1,88 @@
+{
+  "name": "CodeRabbit MCP Server",
+  "description": "MCP server for interacting with CodeRabbit AI reviews on GitHub pull requests",
+  "version": "1.1.1",
+  "command": "node",
+  "args": ["dist/index.js"],
+  "env": {
+    "GITHUB_PAT": "${GITHUB_PAT}"
+  },
+  "testScenarios": [
+    {
+      "name": "List CodeRabbit Reviews",
+      "description": "Get all CodeRabbit reviews for a pull request",
+      "tool": "get-reviews",
+      "input": {
+        "owner": "test-owner",
+        "repo": "test-repo",
+        "pullNumber": 123
+      }
+    },
+    {
+      "name": "Get Review Details",
+      "description": "Get detailed information about a specific review",
+      "tool": "get-review-details",
+      "input": {
+        "owner": "test-owner",
+        "repo": "test-repo",
+        "pullNumber": 123,
+        "reviewId": 456
+      }
+    },
+    {
+      "name": "Get Review Comments",
+      "description": "Get all comments from CodeRabbit reviews",
+      "tool": "get-comments",
+      "input": {
+        "owner": "test-owner",
+        "repo": "test-repo",
+        "pullNumber": 123
+      }
+    },
+    {
+      "name": "Get Comment Details",
+      "description": "Get details of a specific comment",
+      "tool": "get-comment-details",
+      "input": {
+        "owner": "test-owner",
+        "repo": "test-repo",
+        "commentId": 789
+      }
+    },
+    {
+      "name": "Resolve Comment",
+      "description": "Mark a CodeRabbit review comment as resolved",
+      "tool": "resolve-comment",
+      "input": {
+        "owner": "test-owner",
+        "repo": "test-repo",
+        "pullNumber": 123,
+        "commentId": 789,
+        "resolution": "Fixed the issue"
+      }
+    },
+    {
+      "name": "Resolve Conversation",
+      "description": "Resolve a review conversation thread",
+      "tool": "resolve-conversation",
+      "input": {
+        "owner": "test-owner",
+        "repo": "test-repo",
+        "pullNumber": 123,
+        "commentId": 789,
+        "resolution": "Addressed all feedback"
+      }
+    }
+  ],
+  "prompts": [
+    {
+      "name": "analyze-coderabbit-review",
+      "description": "Analyze CodeRabbit review and create action plan",
+      "arguments": {
+        "owner": "Repository owner",
+        "repo": "Repository name",
+        "pullNumber": "Pull request number"
+      }
+    }
+  ]
+}

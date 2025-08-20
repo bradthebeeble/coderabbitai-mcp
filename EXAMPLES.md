@@ -1,6 +1,7 @@
 # CodeRabbit MCP Server Usage Examples
 
-This document provides practical examples of how to use the CodeRabbit MCP server to interact with CodeRabbit AI reviews.
+This document provides practical examples of how to use the CodeRabbit MCP server to interact with CodeRabbit AI
+reviews.
 
 ## Example: Complete Review Analysis Workflow
 
@@ -67,7 +68,7 @@ Here are the key actionable comments:
 
 ### 4. Get Deep Details on a Specific Comment
 
-```
+````
 User: Get me the full details on that ReDoS security issue
 
 Claude: Let me get the complete details for that security comment.
@@ -102,9 +103,10 @@ async searchMessages(groupId, searchTerm, options = {}) {
     .limit(limit)
     .toArray();
 }
-```
+````
 
 **Fix Example:**
+
 ```javascript
 // Escape special regex characters to prevent ReDoS
 const escapedSearchTerm = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -115,17 +117,17 @@ return await this.messages.find({
   $or: [
     { 'content.text': { $regex: escapedSearchTerm, $options: 'i' } },
     { 'content.title': { $regex: escapedSearchTerm, $options: 'i' } },
-    { 'content.description': { $regex: escapedSearchTerm, $options: 'i' } }
-  ]
-})
+    { 'content.description': { $regex: escapedSearchTerm, $options: 'i' } },
+  ],
+});
 ```
 
 **Related Comments:** [2173534105, 2173534107] (same file, nearby issues)
-```
 
+```
 ### 5. Implement the Fix
-
 ```
+
 User: Implement that ReDoS fix in the code
 
 Claude: I'll implement the ReDoS security fix as suggested by CodeRabbit.
@@ -133,16 +135,17 @@ Claude: I'll implement the ReDoS security fix as suggested by CodeRabbit.
 [Claude would then use the Edit tool to implement the fix using the provided AI prompt and code example]
 
 ✅ Applied the ReDoS security fix:
-- Added regex escaping function  
+
+- Added regex escaping function
 - Sanitized searchTerm before using in MongoDB regex
 - Prevents potential ReDoS attacks from malicious search input
 
 The fix has been implemented in backend/services/messageService.js:213-229
-```
 
+```
 ### 6. Mark Comment as Resolved
-
 ```
+
 User: Mark that ReDoS comment as resolved
 
 Claude: I'll mark the ReDoS security comment as addressed.
@@ -150,13 +153,15 @@ Claude: I'll mark the ReDoS security comment as addressed.
 [Uses resolve_comment tool]
 
 ✅ Comment #2173534104 has been marked as resolved
+
 - Resolution: addressed
 - Method: Added reply comment to PR #15
 - Message: "Added resolution comment to PR #15"
 
-The resolution has been tracked and a comment was added to the pull request indicating that this security issue has been addressed.
-```
+The resolution has been tracked and a comment was added to the pull request indicating that this security issue has been
+addressed.
 
+````
 ## Advanced Usage Patterns
 
 ### Batch Processing All Comments
@@ -172,7 +177,7 @@ for review in reviews:
             # Implement the fix using the AI prompt
             # Mark as resolved
             resolve_comment(owner, repo, comment.id, 'addressed')
-```
+````
 
 ### Filtering by Severity
 

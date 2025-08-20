@@ -1,0 +1,31 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "import"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn",
+    "nursery": "off"
+  },
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "typescript/no-unused-vars": "warn",
+    "typescript/no-non-null-assertion": "warn",
+    "typescript/explicit-function-return-type": "off",
+    "import/no-cycle": "error",
+    "import/no-duplicates": "error",
+    "import/no-self-import": "error",
+    "no-console": "off",
+    "eqeqeq": "error",
+    "no-debugger": "error",
+    "no-empty": "warn",
+    "no-unused-labels": "error",
+    "no-unreachable": "error",
+    "prefer-const": "error"
+  },
+  "ignore": [
+    "dist/**",
+    "node_modules/**",
+    "*.test.ts",
+    "*.spec.ts"
+  ]
+}
